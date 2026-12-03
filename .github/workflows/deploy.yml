@@ -70,7 +70,7 @@ jobs:
           '
         env:
           DB_HOST: ${{ secrets.DB_HOST }}
-          DB_DB: ${{ secrets.DB_DATABASE }}
+          DB_DB: u495399251_beechat  # database name is not secret; fixed here so a wrong secret cannot break the site
           DB_USER: ${{ secrets.DB_USERNAME }}
           DB_PASS: ${{ secrets.DB_PASSWORD }}
 
