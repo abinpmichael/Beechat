@@ -560,6 +560,10 @@ if ($action === 'list') {
 
         if (!$websiteId) exit(json_encode(["error" => "No website found to attach lead to."]));
 
+        // Lead + ticket + first messages are saved together: if any step fails, none is kept
+        // (the connection closes without commit, so no orphan lead is left behind).
+        $pdo->beginTransaction();
+
         // Create a mock lead for this ticket
         $uid = "V-" . strtoupper(substr(md5(uniqid()), 0, 5));
         $stmt = $pdo->prepare("INSERT INTO leads (tenant_id, website_id, session_id, visitor_uid, chat_status, details) VALUES (?, ?, ?, ?, 'ticket', ?)");
@@ -578,7 +582,7 @@ if ($action === 'list') {
 
         $stmt = $pdo->prepare("INSERT INTO tickets (tenant_id, lead_id, tracking_id, subject, status, video_call_type, video_call_url, video_call_allowed) VALUES (?, ?, ?, ?, 'open', ?, ?, ?)");
         $videoCallAllowed = 1;
-        $stmt->execute([$tenantId, $leadId, $trackingId, $subject, $videoCallType, $videoCallUrl]);
+        $stmt->execute([$tenantId, $leadId, $trackingId, $subject, $videoCallType, $videoCallUrl, $videoCallAllowed]);
         $ticketId = $pdo->lastInsertId();
 
         // Add Initial Message
@@ -593,6 +597,8 @@ if ($action === 'list') {
             $stmt = $pdo->prepare("INSERT INTO ticket_replies (ticket_id, user_id, message) VALUES (?, ?, ?)");
             $stmt->execute([$ticketId, $userId, $sysMsg]);
         }
+
+        $pdo->commit();
 
         // Trigger Notification
         triggerNotification($tenantId, 'new_ticket', 'New Internal Ticket Raised', "Ticket #$trackingId: $subject", "/dashboard/tickets");
