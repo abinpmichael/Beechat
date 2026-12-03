@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import axios from 'axios';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -8,6 +8,7 @@ import {
   Plus, ArrowUpRight, Video, Calendar
 } from 'lucide-react';
 import { API_BASE_URL } from '../config';
+import { applyTicketUpdate, fetchTicketData, useTicketLiveUpdates } from '../utils/ticketLive';
 
 export default function Tickets() {
   const [tickets, setTickets] = useState([]);
@@ -22,9 +23,24 @@ export default function Tickets() {
   const [newTicket, setNewTicket] = useState({ subject: '', email: '', message: '', videoCallType: 'none' });
   const [activeVideoUrl, setActiveVideoUrl] = useState(null);
 
+  const authHeaders = useCallback(() => ({ Authorization: `Bearer ${localStorage.getItem('token')}` }), []);
+  const feedRef = useRef(null);
+
   useEffect(() => {
     fetchTickets();
+    // Keep the ticket list (new tickets, last message) fresh while the tab is visible
+    const t = setInterval(() => { if (!document.hidden) fetchTickets(); }, 15000);
+    return () => clearInterval(t);
   }, []);
+
+  // New customer replies appear in the open ticket without a page refresh
+  useTicketLiveUpdates(selectedTicket, setSelectedTicket, { getHeaders: authHeaders });
+
+  // Scroll to the newest message when the open ticket changes or a reply arrives
+  const replyCount = selectedTicket?.replies?.length || 0;
+  useEffect(() => {
+    if (feedRef.current) feedRef.current.scrollTop = feedRef.current.scrollHeight;
+  }, [selectedTicket?.id, replyCount]);
 
   const handleCreateTicket = async (e) => {
     e.preventDefault();
@@ -60,7 +76,7 @@ export default function Tickets() {
       const res = await axios.get(`${API_BASE_URL}/tickets.php?action=list`, {
         headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
       });
-      setTickets(res.data);
+      if (Array.isArray(res.data)) setTickets(res.data);
     } catch (err) {
       console.error(err);
     } finally {
@@ -70,9 +86,9 @@ export default function Tickets() {
 
   const fetchTicketDetails = async (trackingId) => {
     try {
-      const headers = { Authorization: `Bearer ${localStorage.getItem('token')}` };
-      const res = await axios.get(`${API_BASE_URL}/tickets.php?action=track&id=${trackingId}`, { headers });
-      setSelectedTicket(res.data);
+      const data = await fetchTicketData(trackingId, 0, authHeaders());
+      if (!data || data.error) return;
+      setSelectedTicket(prev => applyTicketUpdate(prev, data));
     } catch (err) {
       console.error(err);
     }
@@ -84,13 +100,14 @@ export default function Tickets() {
 
     setSending(true);
     try {
-      await axios.post(`${API_BASE_URL}/tickets.php?action=reply`, {
+      const res = await axios.post(`${API_BASE_URL}/tickets.php?action=reply`, {
         ticket_id: selectedTicket.id,
         message: reply,
         is_private: isPrivate ? 1 : 0
       }, {
         headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
       });
+      if (!res.data || res.data.error) throw new Error(res.data?.error || 'Failed');
       setReply('');
       setIsPrivate(false);
       fetchTicketDetails(selectedTicket.tracking_id);
@@ -268,7 +285,7 @@ export default function Tickets() {
             </div>
 
             {/* Messages Feed */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-slate-50/30 custom-scrollbar select-text">
+            <div ref={feedRef} className="flex-1 overflow-y-auto p-6 space-y-6 bg-slate-50/30 custom-scrollbar select-text">
                {selectedTicket.replies.map((r, i) => (
                  <div key={r.id} className={`flex gap-3 ${r.user_id ? 'flex-row-reverse' : 'flex-row'}`}>
                     <div className={`w-8 h-8 rounded-lg flex-shrink-0 flex items-center justify-center font-black text-xs ${

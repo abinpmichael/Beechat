@@ -7,6 +7,7 @@ import {
   Send, Paperclip, ChevronRight, Loader2, Globe, Video, Calendar
 } from 'lucide-react';
 import { API_BASE_URL } from '../config';
+import { applyTicketUpdate, fetchTicketData, useTicketLiveUpdates } from '../utils/ticketLive';
 
 // --- ULTIMATE CUTE BEE ---
 const TopBee = ({ size = 40, animated = true }) => {
@@ -110,9 +111,9 @@ export default function TicketTracking() {
 
   const fetchTicket = async () => {
     try {
-      const res = await axios.get(`${API_BASE_URL}/tickets.php?action=track&id=${trackingId}`);
-      if (res.data.error) throw new Error(res.data.error);
-      setTicket(res.data);
+      const data = await fetchTicketData(trackingId);
+      if (data.error) throw new Error(data.error);
+      setTicket(prev => applyTicketUpdate(prev, data));
     } catch (err) {
       console.error(err);
     } finally {
@@ -129,20 +130,24 @@ export default function TicketTracking() {
     }
   };
 
+  // New replies from the support team appear without a page refresh
+  useTicketLiveUpdates(ticket, setTicket);
+
   const handleReply = async (e) => {
     e.preventDefault();
     if (!reply.trim() || sending) return;
 
     setSending(true);
     try {
-      await axios.post(`${API_BASE_URL}/tickets.php?action=create_reply_public`, {
+      const res = await axios.post(`${API_BASE_URL}/tickets.php?action=create_reply_public`, {
         tracking_id: trackingId,
         message: reply
       });
+      if (!res.data || res.data.error || !res.data.success) throw new Error(res.data?.error || 'Failed');
       setReply('');
       fetchTicket();
     } catch (err) {
-      alert("Failed to send reply");
+      alert("Failed to send reply. Please try again.");
     } finally {
       setSending(false);
     }

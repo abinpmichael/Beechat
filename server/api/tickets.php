@@ -31,7 +31,9 @@ function getJitsiMeetingUrl($pdo, $trackingId) {
 
 try {
     // Dynamic column check to ensure tickets schema matches video calling expectations
-    try {
+    // (skipped for the lightweight live-polling request, which runs every few seconds)
+    $isLivePoll = ($action === 'track' && !empty($_GET['since_id']));
+    if (!$isLivePoll) try {
         // Ensure jitsi_domain is seeded in platform_settings
         try {
             $stmt = $pdo->prepare("INSERT IGNORE INTO platform_settings (setting_key, setting_value) VALUES ('jitsi_domain', 'meet.jit.si')");
@@ -61,13 +63,16 @@ try {
         $trackingId = $_GET['id'] ?? '';
         if (empty($trackingId)) exit(json_encode(["error" => "ID required"]));
 
+        // Optional: only return replies newer than this id (used by live polling)
+        $sinceId = isset($_GET['since_id']) ? max(0, (int)$_GET['since_id']) : 0;
+
         // Optional authentication check for agent viewing private notes
-        $isAgent = false;
+        $authTenantId = null;
         try {
             $headers = getAuthHeaders();
             $auth = decodeJwt($headers);
             if ($auth && isset($auth['tenant_id'])) {
-                $isAgent = true;
+                $authTenantId = $auth['tenant_id'];
             }
         } catch (Exception $e) {
             // Ignore
@@ -86,21 +91,29 @@ try {
 
         if (!$ticket) exit(json_encode(["error" => "Ticket not found"]));
 
-        // Get replies (include private notes only if requested by an authenticated agent)
+        // Private notes only for an agent of the workspace that owns this ticket
+        $isAgent = $authTenantId !== null && (string)$authTenantId === (string)$ticket['tenant_id'];
+
         $repliesQuery = "
             SELECT r.*, u.name as agent_name, u.avatar_url
             FROM ticket_replies r
             LEFT JOIN users u ON r.user_id = u.id
             WHERE r.ticket_id = ?
         ";
+        $params = [$ticket['id']];
         if (!$isAgent) {
             $repliesQuery .= " AND r.is_private = 0";
         }
-        $repliesQuery .= " ORDER BY r.created_at ASC";
+        if ($sinceId > 0) {
+            $repliesQuery .= " AND r.id > ?";
+            $params[] = $sinceId;
+        }
+        $repliesQuery .= " ORDER BY r.created_at ASC, r.id ASC";
 
         $stmt = $pdo->prepare($repliesQuery);
-        $stmt->execute([$ticket['id']]);
+        $stmt->execute($params);
         $ticket['replies'] = $stmt->fetchAll();
+        $ticket['is_delta'] = $sinceId > 0;
 
         echo json_encode($ticket);
         exit;
@@ -265,6 +278,30 @@ try {
         exit;
     }
 
+    /* ── PUBLIC REPLY (customer on the /ticket/{tracking id} page) ── */
+    // Must run before the agent auth check below: customers are not logged in.
+    // Access is by tracking id only, and a customer reply is never private.
+    if ($action === 'create_reply_public') {
+        $trackingId = trim((string)($data['tracking_id'] ?? ''));
+        $message    = trim((string)($data['message'] ?? ''));
+        if ($trackingId === '' || $message === '') exit(json_encode(["error" => "Tracking ID and message required"]));
+
+        $stmt = $pdo->prepare("SELECT id, tenant_id, tracking_id FROM tickets WHERE tracking_id = ?");
+        $stmt->execute([$trackingId]);
+        $ticket = $stmt->fetch();
+        if (!$ticket) exit(json_encode(["error" => "Ticket not found"]));
+
+        $stmt = $pdo->prepare("INSERT INTO ticket_replies (ticket_id, user_id, message, is_private) VALUES (?, NULL, ?, 0)");
+        $stmt->execute([$ticket['id'], $message]);
+        $replyId = (int)$pdo->lastInsertId();
+
+        // Visitor replied -> notify the agents of that workspace
+        triggerNotification($ticket['tenant_id'], 'ticket_reply', 'New Ticket Reply', "Visitor replied to Ticket #{$ticket['tracking_id']}", "/dashboard/tickets");
+
+        echo json_encode(["success" => true, "reply_id" => $replyId]);
+        exit;
+    }
+
     /* ── AUTHENTICATED ACTIONS (Agents/Admins) ──────────────────── */
     $headers = getAuthHeaders();
     $auth = decodeJwt($headers);
@@ -328,74 +365,49 @@ if ($action === 'list') {
         echo json_encode($stmt->fetchAll());
     }
 
-    if ($action === 'reply' || $action === 'create_reply_public') {
-        $message   = $data['message'];
-        $isPrivate = $data['is_private'] ?? 0;
+    if ($action === 'reply') {
+        // Agent reply (already authenticated above)
+        $message   = trim((string)($data['message'] ?? ''));
+        $isPrivate = !empty($data['is_private']) ? 1 : 0;
         $ticketId  = $data['ticket_id'] ?? null;
-        $trackingId = $data['tracking_id'] ?? null;
+        if ($message === '' || !$ticketId) exit(json_encode(["error" => "Ticket and message required"]));
 
-        if ($trackingId) {
-            $stmt = $pdo->prepare("SELECT id FROM tickets WHERE tracking_id = ?");
-            $stmt->execute([$trackingId]);
-            $ticket = $stmt->fetch();
-            if (!$ticket) exit(json_encode(["error" => "Ticket not found"]));
-            $ticketId = $ticket['id'];
-            $userId = null; // Public visitor reply
-            $isPrivate = 0;
-        } else {
-            // Auth check for internal reply
-            $headers = getAuthHeaders();
-            $auth = decodeJwt($headers);
-            if (!$auth) exit(json_encode(["error" => "Unauthorized"]));
-            $userId = $auth['id'];
-            $tenantId = $auth['tenant_id'];
-
-            // Verify ownership
-            $stmt = $pdo->prepare("SELECT id FROM tickets WHERE id = ? AND tenant_id = ?");
-            $stmt->execute([$ticketId, $tenantId]);
-            if (!$stmt->fetch()) exit(json_encode(["error" => "Ticket not found"]));
-        }
+        // Verify ownership
+        $stmt = $pdo->prepare("SELECT id FROM tickets WHERE id = ? AND tenant_id = ?");
+        $stmt->execute([$ticketId, $tenantId]);
+        if (!$stmt->fetch()) exit(json_encode(["error" => "Ticket not found"]));
 
         $stmt = $pdo->prepare("INSERT INTO ticket_replies (ticket_id, user_id, message, is_private) VALUES (?, ?, ?, ?)");
         $stmt->execute([$ticketId, $userId, $message, $isPrivate]);
+        $replyId = (int)$pdo->lastInsertId();
 
-        if ($trackingId) {
-            // Visitor replied -> Notify Agent/Tenant
-            $stmt = $pdo->prepare("SELECT tenant_id, tracking_id FROM tickets WHERE id = ?");
+        // Agent replied -> Notify Visitor if public reply (isPrivate == 0)
+        if ($isPrivate === 0) {
+            $stmt = $pdo->prepare("SELECT l.session_id, t.tracking_id FROM tickets t JOIN leads l ON t.lead_id = l.id WHERE t.id = ?");
             $stmt->execute([$ticketId]);
-            $tDetails = $stmt->fetch();
-            if ($tDetails) {
-                triggerNotification($tDetails['tenant_id'], 'ticket_reply', 'New Ticket Reply', "Visitor replied to Ticket #{$tDetails['tracking_id']}", "/dashboard/tickets");
-            }
-        } else {
-            // Agent replied -> Notify Visitor if public reply (isPrivate == 0)
-            if ((int)$isPrivate === 0) {
-                $stmt = $pdo->prepare("SELECT l.session_id, t.tracking_id FROM tickets t JOIN leads l ON t.lead_id = l.id WHERE t.id = ?");
-                $stmt->execute([$ticketId]);
-                $tLead = $stmt->fetch();
-                if ($tLead) {
-                    $payload = json_encode([
-                        'sessionId' => $tLead['session_id'],
-                        'type' => 'ticket_reply',
-                        'data' => [
-                            'ticketId' => $ticketId,
-                            'trackingId' => $tLead['tracking_id'],
-                            'message' => $message
-                        ]
-                    ]);
-                    $ch = curl_init("http://localhost:3000/notify-visitor");
-                    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-                    curl_setopt($ch, CURLOPT_POST, true);
-                    curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
-                    curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
-                    curl_setopt($ch, CURLOPT_TIMEOUT, 2);
-                    curl_exec($ch);
-                    curl_close($ch);
-                }
+            $tLead = $stmt->fetch();
+            if ($tLead) {
+                $payload = json_encode([
+                    'sessionId' => $tLead['session_id'],
+                    'type' => 'ticket_reply',
+                    'data' => [
+                        'ticketId' => $ticketId,
+                        'trackingId' => $tLead['tracking_id'],
+                        'message' => $message
+                    ]
+                ]);
+                $ch = curl_init("http://localhost:3000/notify-visitor");
+                curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                curl_setopt($ch, CURLOPT_POST, true);
+                curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+                curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
+                curl_setopt($ch, CURLOPT_TIMEOUT, 2);
+                curl_exec($ch);
+                curl_close($ch);
             }
         }
 
-        echo json_encode(["success" => true]);
+        echo json_encode(["success" => true, "reply_id" => $replyId]);
         exit;
     }
 
