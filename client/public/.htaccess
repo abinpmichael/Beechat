@@ -92,5 +92,14 @@
   </IfModule>
 </FilesMatch>
 
+# Installable app (PWA): serve the manifest with the right type, and always
+# re-check the service worker and manifest so app updates reach phones at once
+AddType application/manifest+json .webmanifest
+<FilesMatch "^(sw\.js|manifest\.webmanifest)$">
+  <IfModule mod_headers.c>
+    Header set Cache-Control "max-age=0, no-cache, must-revalidate"
+  </IfModule>
+</FilesMatch>
+
 # Disable ETag headers to reduce payload and roundtrips
 FileETag None
