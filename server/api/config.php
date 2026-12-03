@@ -36,6 +36,8 @@ try {
 }
 
 // ─── Shared Auth Helpers (available to ALL API files) ──────────────────────
+require_once __DIR__ . '/auth_token.php';
+
 if (!function_exists('getAuthHeaders')) {
     function getAuthHeaders() {
         if (function_exists('getallheaders')) return getallheaders();
@@ -74,14 +76,8 @@ if (!function_exists('decodeJwt')) {
             }
         }
 
-        if (strpos($token, '.') !== false) {
-            $parts = explode('.', $token);
-            if (count($parts) < 2) return null;
-            $payload = base64_decode(str_replace(['-', '_'], ['+', '/'], $parts[1]));
-        } else {
-            $payload = base64_decode(str_replace(['-', '_'], ['+', '/'], $token));
-        }
-        return json_decode($payload, true);
+        // Only signed, unexpired tokens are accepted (see auth_token.php).
+        return verifyAuthToken(trim($token));
     }
 }
 

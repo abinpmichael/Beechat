@@ -20,16 +20,44 @@ if (empty($credential)) {
     exit;
 }
 
-// In a real production app, you should verify the token with Google's library.
-// For this MVP/Live Demo, we will decode the JWT and trust the email if it comes from a valid source.
-// This is common for local testing but SHOULD be verified via Google API for high security.
+// Verify the Google sign-in credential with Google itself. Before this, the server just
+// read the email out of whatever was sent, so anyone could sign in as any email address.
+function verifyGoogleCredential($pdo, $credential) {
+    $stmt = $pdo->prepare("SELECT setting_value FROM platform_settings WHERE setting_key = 'google_client_id'");
+    $stmt->execute();
+    $clientId = trim((string)$stmt->fetchColumn());
+    if ($clientId === '') throw new Exception("Google sign-in is not configured");
+
+    $ch = curl_init('https://oauth2.googleapis.com/tokeninfo?id_token=' . urlencode($credential));
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 8);
+    $body = curl_exec($ch);
+    $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    $info = json_decode((string)$body, true);
+    if ($status !== 200 || !is_array($info)) throw new Exception("Invalid Google credential");
+    if (($info['aud'] ?? '') !== $clientId) throw new Exception("Google credential is for a different app");
+    if (!in_array($info['iss'] ?? '', ['accounts.google.com', 'https://accounts.google.com'], true)) throw new Exception("Invalid Google credential issuer");
+    if ((int)($info['exp'] ?? 0) < time()) throw new Exception("Google credential expired");
+    $verified = $info['email_verified'] ?? false;
+    if (!($verified === true || $verified === 'true')) throw new Exception("Google email is not verified");
+    if (empty($info['email'])) throw new Exception("Google credential has no email");
+    return $info;
+}
+
 try {
-    $parts = explode(".", $credential);
-    if (count($parts) < 2) throw new Exception("Invalid token");
-    $payload = json_decode(base64_decode(strtr($parts[1], '-_', '+/')), true);
-    
+    if (strlen($credential) > 8192) throw new Exception("Invalid token");
+    try {
+        $payload = verifyGoogleCredential($pdo, $credential);
+    } catch (Exception $e) {
+        http_response_code(401);
+        echo json_encode(["message" => "Google Login failed: " . $e->getMessage()]);
+        exit;
+    }
+
     $email = $payload['email'];
-    $name = $payload['name'];
+    $name = $payload['name'] ?? explode("@", $email)[0];
     $picture = $payload['picture'] ?? '';
     
     // 1. Check if user exists
@@ -55,16 +83,8 @@ try {
         $user = $stmt->fetch();
     }
     
-    // Generate JWT (simplified for this app)
-    $payload = [
-        "id" => $user['id'],
-        "tenant_id" => $user['tenant_id'],
-        "role" => $user['role'],
-        "email" => $user['email'],
-        "is_superadmin" => $user['is_superadmin'],
-        "exp" => time() + (3600 * 24)
-    ];
-    $token = base64_encode(json_encode($payload));
+    // Signed, expiring token (see auth_token.php)
+    $token = createAuthToken($user);
     
     echo json_encode([
         "token" => $token,

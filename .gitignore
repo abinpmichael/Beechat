@@ -34,3 +34,6 @@ count_*.py
 
 # Vendor dependencies
 server/api/vendor/
+
+# Login-token secret (auto-created on the server; never commit)
+.beechat_jwt_secret.php

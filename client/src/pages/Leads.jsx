@@ -7,6 +7,7 @@ import {
   History, Radio, Hash, Clock, CheckCircle, Bell, Shield, Bot, Image, FileText, Loader2, Share2, Inbox
 } from 'lucide-react';
 import { API_BASE_URL } from '../config';
+import { decodeTokenPayload } from '../utils/authToken';
 
 const API    = `${API_BASE_URL}/leads.php`;
 const CONV   = `${API_BASE_URL}/conversations.php`;
@@ -18,8 +19,7 @@ function parseUser() {
   try {
     const t = getToken();
     if (!t) return { id:1, name:'Agent' };
-    const part = t.includes('.') ? t.split('.')[1] : t;
-    return JSON.parse(atob(part));
+    return decodeTokenPayload(t) || { id:1, name:'Agent' };
   } catch { return { id:1, name:'Agent' }; }
 }
 

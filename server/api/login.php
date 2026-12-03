@@ -45,13 +45,8 @@ try {
         exit;
     }
 
-    // Simple token (in production use JWT)
-    $token = base64_encode(json_encode([
-        'id' => $user['id'], 
-        'tenant_id' => $user['tenant_id'], 
-        'role' => $user['role'],
-        'is_superadmin' => (int)$user['is_superadmin']
-    ]));
+    // Signed, expiring token (see auth_token.php)
+    $token = createAuthToken($user);
 
     echo json_encode([
         "message" => "Login successful",

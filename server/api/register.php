@@ -63,13 +63,13 @@ try {
         ]);
     } catch (Exception $e) { /* Silent fail for email queueing in registration */ }
 
-    // Simple token (in production use JWT)
-    $token = base64_encode(json_encode([
-        'id' => $userId, 
-        'tenant_id' => $tenantId, 
+    // Signed, expiring token (see auth_token.php)
+    $token = createAuthToken([
+        'id' => $userId,
+        'tenant_id' => $tenantId,
         'role' => 'admin',
         'is_superadmin' => 0
-    ]));
+    ]);
 
     echo json_encode([
         "message" => "Registration successful",

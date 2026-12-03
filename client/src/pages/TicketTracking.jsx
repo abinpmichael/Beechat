@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { API_BASE_URL } from '../config';
 import { applyTicketUpdate, fetchTicketData, useTicketLiveUpdates } from '../utils/ticketLive';
+import { decodeTokenPayload } from '../utils/authToken';
 
 // --- ULTIMATE CUTE BEE ---
 const TopBee = ({ size = 40, animated = true }) => {
@@ -86,8 +87,7 @@ function parseUser() {
   try {
     const token = localStorage.getItem('bee_token');
     if (!token) return null;
-    const payload = token.split('.')[1];
-    return JSON.parse(atob(payload));
+    return decodeTokenPayload(token);
   } catch (e) {
     return null;
   }

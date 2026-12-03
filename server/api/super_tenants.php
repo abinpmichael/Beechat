@@ -30,7 +30,10 @@ try {
         $targetUser = $stmt->fetch();
 
         if ($targetUser) {
-            $newToken = base64_encode(json_encode(['id' => $targetUser['id'], 'tenant_id' => $targetUser['tenant_id'], 'role' => $targetUser['role']]));
+            $newToken = createAuthToken(
+                ['id' => $targetUser['id'], 'tenant_id' => $targetUser['tenant_id'], 'role' => $targetUser['role'], 'is_superadmin' => 0],
+                ['impersonated_by' => (int)$tokenData['id']]
+            );
             echo json_encode(["token" => $newToken]);
         } else {
             http_response_code(404);

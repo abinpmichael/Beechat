@@ -8,6 +8,26 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  // If the server says our login is no longer valid (expired, or an old-style token
+  // from before signed tokens), sign out cleanly so the login screen shows.
+  useEffect(() => {
+    const id = axios.interceptors.response.use(
+      (res) => res,
+      (error) => {
+        const status = error?.response?.status;
+        const url = error?.config?.url || '';
+        const sentToken = !!(error?.config?.headers?.Authorization || axios.defaults.headers.common['Authorization']);
+        if (status === 401 && sentToken && url.startsWith(API_BASE_URL) && !/\/(login|google_login|register)\.php/.test(url)) {
+          localStorage.removeItem('token');
+          delete axios.defaults.headers.common['Authorization'];
+          setUser(null);
+        }
+        return Promise.reject(error);
+      }
+    );
+    return () => axios.interceptors.response.eject(id);
+  }, []);
+
   useEffect(() => {
     const token = localStorage.getItem('token');
     if (token) {

@@ -3,6 +3,7 @@ import axios from 'axios';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Send, Users, MessageSquare, Shield, CheckCircle, Clock, Image, FileText, ExternalLink } from 'lucide-react';
 import { API_BASE_URL } from '../config';
+import { decodeTokenPayload } from '../utils/authToken';
 
 const API = `${API_BASE_URL}/internal_chat.php`;
 
@@ -12,8 +13,7 @@ function parseUser() {
   try {
     const t = getToken();
     if (!t) return { id:0, name:'Agent' };
-    const part = t.includes('.') ? t.split('.')[1] : t;
-    return JSON.parse(atob(part));
+    return decodeTokenPayload(t) || { id:0, name:'Agent' };
   } catch { return { id:0, name:'Agent' }; }
 }
 
