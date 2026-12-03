@@ -21,7 +21,7 @@ import SuperAdmin from './SuperAdmin';
 import Help from './Help';
 import Tickets from './Tickets';
 import NotificationsHistory from './NotificationsHistory';
-import InstallAppHint from '../components/InstallAppHint';
+import AppPrompt from '../components/AppPrompt';
 import { io } from 'socket.io-client';
 import { API_BASE_URL, SOCKET_URL } from '../config';
 
@@ -373,7 +373,7 @@ export default function Dashboard() {
           </div>
         </header>
 
-        {(user?.role === 'admin' || user?.role === 'superadmin' || user?.is_superadmin === 1) && <InstallAppHint />}
+        <AppPrompt />
 
         <div className="flex-1 overflow-y-auto p-6 md:p-12 custom-scrollbar relative">
           <AnimatePresence mode="wait" initial={false}>

@@ -115,7 +115,7 @@ if ($method === 'POST') {
                 ->execute([$leadId, "🟡 Visitor $uid is active."]);
 
             // Notify tenant dashboard about waiting visitor
-            triggerNotification($site['tenant_id'], 'visitor_waiting', 'Visitor Requesting Human Agent', "Visitor $uid is waiting for an agent to claim the chat.", "/dashboard/leads");
+            triggerNotification($site['tenant_id'], 'visitor_waiting', 'Visitor Requesting Human Agent', "Visitor $uid is waiting for an agent to claim the chat.", "/dashboard/leads", ['lead_id' => $leadId]);
         }
 
         // Queue Ticket Confirmation if it's a lead (and has email)

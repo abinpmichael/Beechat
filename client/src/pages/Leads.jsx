@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
+import { ArrowLeft,
   Search, MessageSquare, Globe, X, Send,
   UserPlus, PhoneOff, ArrowRightLeft, Users,
   History, Radio, Hash, Clock, CheckCircle, Bell, Shield, Bot, Image, FileText, Loader2, Share2, Inbox
@@ -130,6 +131,9 @@ export default function Leads() {
   const audioRef  = useRef(new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3'));
   const activeChatStateRef = useRef({ leadId: null, length: 0 });
   const user = parseUser();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [showNotes, setShowNotes] = useState(false);
+  const [loadedTab, setLoadedTab] = useState(null); // which tab the `leads` list belongs to
 
   /* ─── helpers ──────────────────────────────────────────── */
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(null), 5000); };
@@ -142,6 +146,7 @@ export default function Leads() {
       const filter = tab === 'live' ? 'live' : 'history';
       const r = await axios.get(`${API}?filter=${filter}`, { headers: authH() });
       setLeads(Array.isArray(r.data) ? r.data : []);
+      setLoadedTab(tab);
       setLoading(false);
     } catch { /* silent */ }
   };
@@ -237,6 +242,16 @@ export default function Leads() {
     fetchMessages(lead);
     if (isActive(lead)) fetchAgents();
   };
+
+  /* ─── open a chat from a notification link (?lead=ID) ───── */
+  useEffect(() => {
+    const want = searchParams.get('lead');
+    if (!want || loading || loadedTab !== tab) return;
+    const lead = leads.find(l => String(l.id) === want);
+    if (lead) openChat(lead);
+    else if (tab === 'live') { setTab('history'); return; } // chat already ended: look in history
+    setSearchParams({}, { replace: true });
+  }, [searchParams, loading, leads, tab, loadedTab]);
 
   const sendMessage = async (e, contentOverride = null) => {
     if (e) e.preventDefault();
@@ -432,8 +447,8 @@ export default function Leads() {
       </AnimatePresence>
 
       {/* Tab bar */}
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-3">
+      <div className={`items-center justify-between mb-4 gap-2 ${selected ? 'hidden md:flex' : 'flex'}`}>
+        <div className="flex items-center gap-2 md:gap-3 flex-wrap">
           <button onClick={() => setTab('live')}
             className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-black transition-all ${tab==='live' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200' : 'bg-white text-slate-500 border border-slate-200 hover:bg-slate-50'}`}>
             <Radio className="w-4 h-4"/>
@@ -446,7 +461,7 @@ export default function Leads() {
             Chat History
           </button>
         </div>
-        <div className="flex items-center gap-3 bg-white px-4 py-2 rounded-2xl border border-slate-100 shadow-sm">
+        <div className="hidden sm:flex items-center gap-3 bg-white px-4 py-2 rounded-2xl border border-slate-100 shadow-sm">
            <div className="text-right">
               <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">Bee Agent</p>
               <p className="text-xs font-black text-slate-900 leading-none">{user.name || 'Admin'}</p>
@@ -459,7 +474,7 @@ export default function Leads() {
       <div className="flex-1 flex bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden">
 
         {/* ── LEFT sidebar ─────────────────────────────────── */}
-        <div className="w-72 border-r border-slate-100 flex flex-col shrink-0">
+        <div className={`w-full md:w-72 border-r border-slate-100 flex-col shrink-0 ${selected ? 'hidden md:flex' : 'flex'}`}>
           <div className="p-4 border-b border-slate-100">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"/>
@@ -529,16 +544,21 @@ export default function Leads() {
 
         {/* ── RIGHT chat / detail ───────────────────────────── */}
         {selected ? (
-          <div className="flex-1 flex flex-col min-w-0">
+          // On phones an open chat fills the screen, with the reply box pinned at the bottom
+          <div className="flex-1 flex flex-col min-w-0 fixed inset-0 z-[150] h-[100dvh] bg-white md:static md:z-auto md:h-auto">
             {/* Header */}
-            <div className="h-16 bg-white border-b border-slate-100 px-5 flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-3">
+            <div className="min-h-16 bg-white border-b border-slate-100 px-3 md:px-5 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-2 md:gap-3 min-w-0">
+                <button onClick={() => setSelected(null)} aria-label="Back to chats"
+                  className="md:hidden p-2 -ml-1 rounded-xl text-slate-500 hover:bg-slate-100">
+                  <ArrowLeft className="w-5 h-5"/>
+                </button>
                 <div className="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-600 font-black flex items-center justify-center text-xs font-mono">
                   {(selected.visitor_uid||'BEE').slice(-3)}
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="font-black text-slate-900 text-sm font-mono">TKT-#{selected.id} | {selected.visitor_uid||'BEE-??????'}</p>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="font-black text-slate-900 text-sm font-mono truncate">TKT-#{selected.id} | {selected.visitor_uid||'BEE-??????'}</p>
                     <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
                       selected.chat_status === 'ended' ? 'bg-emerald-100 text-emerald-700' : 
                       selected.chat_status === 'active' ? 'bg-indigo-100 text-indigo-700' : 'bg-amber-100 text-amber-700'
@@ -553,7 +573,7 @@ export default function Leads() {
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 max-w-full overflow-x-auto no-scrollbar [&>button]:shrink-0 [&>button]:whitespace-nowrap">
                 {tab==='live' && !selected.assigned_to && (
                   <button onClick={() => claim(selected)}
                     className="flex items-center gap-1.5 bg-indigo-600 text-white px-4 py-2 rounded-xl text-xs font-black hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-200">
@@ -715,7 +735,7 @@ export default function Leads() {
                 );
                 return (
                   <div key={i} className={`flex ${isAgent ? 'justify-end' : 'justify-start'}`}>
-                    <div className="max-w-[72%]">
+                    <div className="max-w-[85%] md:max-w-[72%]">
                       <div className={`px-4 py-2.5 rounded-2xl text-sm font-medium shadow-sm ${
                         isAgent && !isBot ? 'bg-indigo-600 text-white rounded-br-none'
                         : isBot ? 'bg-slate-200 text-slate-700 rounded-bl-none'
@@ -766,7 +786,8 @@ export default function Leads() {
                 <form onSubmit={sendMessage} className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2 focus-within:border-indigo-300 focus-within:bg-white transition-all">
                   <input value={input} onChange={e => setInput(e.target.value)}
                     placeholder="Type a message to visitor..."
-                    className="flex-1 bg-transparent border-none outline-none text-sm font-medium text-slate-700 placeholder:text-slate-400"/>
+                    enterKeyHint="send"
+                    className="flex-1 min-w-0 bg-transparent border-none outline-none text-base md:text-sm font-medium text-slate-700 placeholder:text-slate-400"/>
                   
                   <div className="flex items-center gap-1">
                     <button type="button" onClick={() => sendMessage(null, '[FORM:DATA_REQUEST]')} title="Request Information Form" className="p-2 text-slate-400 hover:text-indigo-600 transition-all">
@@ -787,7 +808,11 @@ export default function Leads() {
             </div>
 
             {/* Internal Notes */}
-            <div className="p-4 bg-slate-50 border-t border-slate-100 shrink-0">
+            <button onClick={() => setShowNotes(v => !v)}
+              className="md:hidden px-4 py-2 bg-slate-50 border-t border-slate-100 text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-1 shrink-0">
+              <Shield className="w-3 h-3"/> {showNotes ? 'Hide team notes' : 'Team notes'}
+            </button>
+            <div className={`p-4 bg-slate-50 border-t border-slate-100 shrink-0 ${showNotes ? 'block' : 'hidden md:block'}`}>
               <div className="flex items-center justify-between mb-2">
                 <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1">
                   <Shield className="w-3 h-3"/> Internal Team Notes (Private)
@@ -803,7 +828,7 @@ export default function Leads() {
             </div>
           </div>
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center text-center p-12">
+          <div className="flex-1 hidden md:flex flex-col items-center justify-center text-center p-12">
             <div className="w-20 h-20 bg-indigo-50 rounded-3xl flex items-center justify-center mb-6">
               {tab === 'live' ? <Radio className="w-10 h-10 text-indigo-300"/> : <History className="w-10 h-10 text-indigo-300"/>}
             </div>

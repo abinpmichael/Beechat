@@ -130,8 +130,16 @@ if (!function_exists('getServerBaseUrl')) {
 }
 
 if (!function_exists('triggerNotification')) {
-    function triggerNotification($tenantId, $type, $title, $message, $link = '') {
+    // $pushMeta: which chat/ticket this is about, for phone notifications (see web_push.php)
+    function triggerNotification($tenantId, $type, $title, $message, $link = '', $pushMeta = []) {
         global $pdo;
+        // Phone/desktop push for agents who turned it on (sent after the response)
+        try {
+            require_once __DIR__ . '/web_push.php';
+            queueWebPush($tenantId, $type, $title, $message, $link, is_array($pushMeta) ? $pushMeta : []);
+        } catch (Throwable $e) {
+            error_log("Failed to queue push: " . $e->getMessage());
+        }
         try {
             // 1. Insert into database
             $stmt = $pdo->prepare("INSERT INTO notifications (tenant_id, type, title, message, link, is_read, created_at) VALUES (?, ?, ?, ?, ?, 0, NOW())");

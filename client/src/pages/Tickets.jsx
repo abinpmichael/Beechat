@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Inbox, Send, Clock, CheckCircle2, AlertCircle, 
   User, MessageSquare, Shield, Filter, Search,
   ChevronRight, MoreVertical, Paperclip, Lock,
-  Plus, ArrowUpRight, Video, Calendar
+  Plus, ArrowUpRight, Video, Calendar, ArrowLeft
 } from 'lucide-react';
 import { API_BASE_URL } from '../config';
 import { applyTicketUpdate, fetchTicketData, useTicketLiveUpdates } from '../utils/ticketLive';
@@ -94,6 +95,15 @@ export default function Tickets() {
     }
   };
 
+  // Open a ticket from a notification link (?ticket=TRACKING_ID)
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    const want = searchParams.get('ticket');
+    if (!want) return;
+    fetchTicketDetails(want);
+    setSearchParams({}, { replace: true });
+  }, [searchParams]);
+
   const handleReply = async (e) => {
     e.preventDefault();
     if (!reply.trim() || sending) return;
@@ -159,9 +169,9 @@ export default function Tickets() {
   };
 
   return (
-    <div className="h-[calc(100vh-180px)] md:h-[calc(100vh-250px)] flex gap-6 lg:gap-8 overflow-hidden select-none">
+    <div className="h-[calc(100dvh-180px)] md:h-[calc(100vh-250px)] flex gap-6 lg:gap-8 overflow-hidden md:select-none">
       {/* Sidebar List */}
-      <div className="w-80 lg:w-96 flex flex-col gap-4 shrink-0">
+      <div className={`w-full md:w-80 lg:w-96 flex-col gap-4 shrink-0 ${selectedTicket ? 'hidden md:flex' : 'flex'}`}>
         <div className="flex items-center justify-between">
            <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase">Support <span className="text-amber-500">Tickets</span></h2>
            <button onClick={() => setIsCreating(true)} className="p-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl shadow-md hover:scale-105 transition-all"><Plus className="w-4 h-4" /></button>
@@ -214,12 +224,17 @@ export default function Tickets() {
       </div>
 
       {/* Detail View */}
-      <div className="flex-1 bg-white rounded-[2rem] shadow-md border border-slate-150 overflow-hidden flex flex-col h-full">
+      {/* On phones an open ticket fills the screen, with the reply box pinned at the bottom */}
+      <div className={`flex-1 min-w-0 bg-white shadow-md border border-slate-150 overflow-hidden flex-col ${selectedTicket ? 'flex fixed inset-0 z-[150] h-[100dvh] md:static md:z-auto md:h-full md:rounded-[2rem]' : 'hidden md:flex h-full rounded-[2rem]'}`}>
         {selectedTicket ? (
           <>
             {/* Ticket Header */}
-            <div className="px-6 py-4 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shrink-0 bg-white">
-               <div className="flex items-center gap-4">
+            <div className="px-4 md:px-6 py-3 md:py-4 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3 md:gap-4 shrink-0 bg-white">
+               <div className="flex items-center gap-3 md:gap-4 min-w-0">
+                  <button onClick={() => setSelectedTicket(null)} aria-label="Back to tickets"
+                    className="md:hidden p-2 -ml-2 rounded-xl text-slate-500 hover:bg-slate-100 shrink-0">
+                    <ArrowLeft className="w-5 h-5" />
+                  </button>
                   <div className="w-10 h-10 bg-amber-50 text-amber-500 rounded-xl flex items-center justify-center font-black text-base shadow-sm shrink-0">
                      {selectedTicket.visitor_uid[0]}
                   </div>
@@ -285,7 +300,7 @@ export default function Tickets() {
             </div>
 
             {/* Messages Feed */}
-            <div ref={feedRef} className="flex-1 overflow-y-auto p-6 space-y-6 bg-slate-50/30 custom-scrollbar select-text">
+            <div ref={feedRef} className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 bg-slate-50/30 custom-scrollbar select-text">
                {selectedTicket.replies.map((r, i) => (
                  <div key={r.id} className={`flex gap-3 ${r.user_id ? 'flex-row-reverse' : 'flex-row'}`}>
                     <div className={`w-8 h-8 rounded-lg flex-shrink-0 flex items-center justify-center font-black text-xs ${
@@ -293,7 +308,7 @@ export default function Tickets() {
                     }`}>
                       {r.agent_name ? r.agent_name[0] : 'V'}
                     </div>
-                    <div className={`max-w-xl space-y-1 ${r.user_id ? 'text-right' : ''}`}>
+                    <div className={`max-w-[85%] md:max-w-xl min-w-0 break-words space-y-1 ${r.user_id ? 'text-right' : ''}`}>
                        <div className="flex items-center gap-2 mb-0.5 justify-between px-1">
                           <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest">
                              {r.agent_name || 'Visitor'} {r.is_private ? '• Private Note' : ''}
@@ -334,7 +349,7 @@ export default function Tickets() {
                <form onSubmit={handleReply} className="border border-slate-200 rounded-2xl overflow-hidden focus-within:border-amber-500 focus-within:ring-1 focus-within:ring-amber-500 transition-all bg-white flex flex-col">
                   <textarea 
                     rows="2"
-                    className="w-full px-4 py-3 bg-white font-medium text-sm text-slate-800 outline-none resize-none placeholder:text-slate-400"
+                    className="w-full px-4 py-3 bg-white font-medium text-base md:text-sm text-slate-800 outline-none resize-none placeholder:text-slate-400"
                     placeholder={isPrivate ? "Type an internal note for the team..." : "Reply to visitor via email/portal..."}
                     value={reply}
                     onChange={(e) => setReply(e.target.value)}

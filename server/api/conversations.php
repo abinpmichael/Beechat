@@ -139,7 +139,7 @@ try {
 
                     if ($lead) {
                         if ($sender === 'visitor') {
-                            triggerNotification($lead['tenant_id'], 'visitor_message', 'New Visitor Message (Image)', "Visitor " . ($lead['visitor_uid'] ?? 'Visitor') . " sent an image.", "/dashboard/leads");
+                            triggerNotification($lead['tenant_id'], 'visitor_message', 'New Visitor Message (Image)', "Visitor " . ($lead['visitor_uid'] ?? 'Visitor') . " sent an image.", "/dashboard/leads", ['lead_id' => $leadId]);
 
                             $payload = json_encode([
                                 'tenantId' => (int)$lead['tenant_id'],
@@ -330,7 +330,7 @@ try {
             $lead = $stmt->fetch();
             if ($lead) {
                 // Trigger notification for the transferred agent B
-                triggerNotification($lead['tenant_id'], 'chat_assigned', "Chat Transferred", "Chat #$leadId transferred to $toAgentName", "/dashboard/leads");
+                triggerNotification($lead['tenant_id'], 'chat_assigned', "Chat Transferred", "Chat #$leadId transferred to $toAgentName", "/dashboard/leads", ['lead_id' => $leadId, 'agent_id' => $toAgentId]);
 
                 // Notify visitor widget
                 $payload = json_encode([
@@ -415,7 +415,7 @@ try {
             if ($lead) {
                 if ($sender === 'visitor') {
                     // 1. Trigger Dashboard Notification for new visitor message
-                    triggerNotification($lead['tenant_id'], 'visitor_message', 'New Visitor Message', "Visitor " . ($lead['visitor_uid'] ?? 'Visitor') . ": " . $content, "/dashboard/leads");
+                    triggerNotification($lead['tenant_id'], 'visitor_message', 'New Visitor Message', "Visitor " . ($lead['visitor_uid'] ?? 'Visitor') . ": " . $content, "/dashboard/leads", ['lead_id' => $leadId]);
 
                     // 2. Broadcast visitor message via Socket.IO
                     $payload = json_encode([

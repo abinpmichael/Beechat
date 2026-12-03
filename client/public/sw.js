@@ -72,3 +72,38 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
+
+/* ─── Push notifications (new chats, visitor messages, ticket replies) ─── */
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data && event.data.text() }; }
+  const title = data.title || 'BeeChat';
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: data.body || '',
+      tag: data.tag || undefined,          // one notification per chat/ticket, updated in place
+      renotify: !!data.tag,                // ...but still buzz for a new message
+      icon: '/icons/icon-192.png',
+      badge: '/icons/badge-96.png',
+      data: { url: data.url || '/dashboard/leads' },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  let url = (event.notification.data && event.notification.data.url) || '/dashboard/leads';
+  if (!url.startsWith('/')) url = '/dashboard/leads'; // only our own pages
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const app = wins.find((w) => {
+      try { return isAppPage(new URL(w.url).pathname); } catch { return false; }
+    });
+    if (app) {
+      await app.focus();
+      app.postMessage({ type: 'open-url', url });
+      return;
+    }
+    await self.clients.openWindow(url);
+  })());
+});

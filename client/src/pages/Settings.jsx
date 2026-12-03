@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Globe, Bell, Shield, Palette, Bot, Save, Loader2, Check, Lock, Eye, EyeOff, UserCircle, Zap, Users, CreditCard, Activity, ChevronRight, Crown } from 'lucide-react';
 
 import { useAuth } from '../contexts/AuthContext';
+import AppNotificationsPanel from '../components/AppNotificationsPanel';
 import { API_BASE_URL } from '../config';
 
 const API_URL = `${API_BASE_URL}/settings.php`;
@@ -11,7 +12,7 @@ const PASS_URL = `${API_BASE_URL}/change_password.php`;
 
 export default function Settings() {
   const { user, refreshUser } = useAuth();
-  const [activeTab, setActiveTab] = useState('general');
+  const [activeTab, setActiveTab] = useState(() => new URLSearchParams(window.location.search).get('tab') === 'app' ? 'app' : 'general');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -380,6 +381,7 @@ export default function Settings() {
             { id: 'general', name: 'General Preferences', icon: Globe },
             { id: 'privacy', name: 'Privacy & Visibility', icon: Eye },
             { id: 'security', name: 'Account Security', icon: Lock },
+            { id: 'app', name: 'Mobile App & Alerts', icon: Bell },
             ...(parseInt(sysSettings.enable_billing ?? 1) === 1 ? [{ id: 'billing', name: 'Billing & Subscription', icon: CreditCard }] : []),
             { id: 'branding', name: 'Platform Branding', icon: Palette },
             ...(parseInt(sysSettings.enable_ai_bot ?? 1) === 1 ? [{ id: 'ai', name: 'AI & Automation', icon: Bot }] : []),
@@ -509,6 +511,15 @@ export default function Settings() {
                     {saving ? "Saving..." : saved ? "Saved!" : "Save Changes"}
                   </button>
                 </div>
+              </motion.div>
+            )}
+
+            {activeTab === 'app' && (
+              <motion.div key="app" initial={{ opacity:0, y:10 }} animate={{ opacity:1, y:0 }} exit={{ opacity:0, y:-10 }} className="glass p-6 md:p-10 rounded-[2rem] md:rounded-[3rem] border border-white shadow-xl shadow-indigo-100/20">
+                <h3 className="text-2xl font-black text-slate-900 mb-8 flex items-center gap-3">
+                  <Bell className="w-6 h-6 text-indigo-600" /> Mobile App & Alerts
+                </h3>
+                <AppNotificationsPanel />
               </motion.div>
             )}
 

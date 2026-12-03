@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../config';
+import { disablePush } from '../utils/pwa';
 
 const AuthContext = createContext();
 
@@ -92,6 +93,8 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
+    // Stop phone notifications for this login on this device (best effort, works offline too)
+    disablePush().catch(() => {});
     localStorage.removeItem('token');
     delete axios.defaults.headers.common['Authorization'];
     setUser(null);

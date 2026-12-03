@@ -197,7 +197,7 @@ try {
         }
 
         // Trigger Notification
-        triggerNotification($site['tenant_id'], 'new_ticket', 'New Ticket Raised', "Ticket #$trackingId: $subject", "/dashboard/tickets");
+        triggerNotification($site['tenant_id'], 'new_ticket', 'New Ticket Raised', "Ticket #$trackingId: $subject", "/dashboard/tickets", ['ticket' => $trackingId]);
 
         // 5. Send Notification (SMTP Integration)
         require_once 'mail_service.php';
@@ -296,7 +296,7 @@ try {
         $replyId = (int)$pdo->lastInsertId();
 
         // Visitor replied -> notify the agents of that workspace
-        triggerNotification($ticket['tenant_id'], 'ticket_reply', 'New Ticket Reply', "Visitor replied to Ticket #{$ticket['tracking_id']}", "/dashboard/tickets");
+        triggerNotification($ticket['tenant_id'], 'ticket_reply', 'New Ticket Reply', "Visitor replied to Ticket #{$ticket['tracking_id']}", "/dashboard/tickets", ['ticket' => $ticket['tracking_id']]);
 
         echo json_encode(["success" => true, "reply_id" => $replyId]);
         exit;
@@ -472,7 +472,7 @@ if ($action === 'list') {
         $pdo->prepare("UPDATE leads SET chat_status = 'ticket' WHERE id = ?")->execute([$leadId]);
 
         // 5. Create Notification for the tenant
-        triggerNotification($tenantId, 'ticket', 'Chat Escalated', "Chat #$leadId was converted to Ticket #$trackingId", "/dashboard/tickets");
+        triggerNotification($tenantId, 'ticket', 'Chat Escalated', "Chat #$leadId was converted to Ticket #$trackingId", "/dashboard/tickets", ['ticket' => $trackingId, 'skip_user' => $userId]);
 
         // 6. Send Mail (SMTP Integration)
         require_once 'mail_service.php';
@@ -601,7 +601,7 @@ if ($action === 'list') {
         $pdo->commit();
 
         // Trigger Notification
-        triggerNotification($tenantId, 'new_ticket', 'New Internal Ticket Raised', "Ticket #$trackingId: $subject", "/dashboard/tickets");
+        triggerNotification($tenantId, 'new_ticket', 'New Internal Ticket Raised', "Ticket #$trackingId: $subject", "/dashboard/tickets", ['ticket' => $trackingId, 'skip_user' => $userId]);
 
         // Send Notification
         require_once 'mail_service.php';
