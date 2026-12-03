@@ -48,6 +48,14 @@ jobs:
 
       - name: 🔐 Inject Live Database Credentials
         run: |
+          # Stop the deploy (before anything is uploaded) if a database secret is missing.
+          # Otherwise config.php would be uploaded with a blank password and the live site goes down.
+          for v in DB_DB DB_USER DB_PASS; do
+            if [ -z "${!v}" ]; then
+              echo "::error::GitHub secret for $v is empty. Set DB_DATABASE / DB_USERNAME / DB_PASSWORD in repo Settings > Secrets and variables > Actions. Nothing was deployed."
+              exit 1
+            fi
+          done
           php -r '
             $f = "deploy_package/server/api/config.php";
             if (file_exists($f)) {
