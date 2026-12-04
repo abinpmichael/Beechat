@@ -113,8 +113,53 @@ try {
             exit;
         }
 
-        $domain = $data['domain'] ?? '';
-        
+        // Delete (the dashboard sends POST ?action=delete). Before this existed, the request
+        // fell through to "add website" below and created a blank copy on every Delete click.
+        if (isset($_GET['action']) && $_GET['action'] === 'delete') {
+            $id = (int)($data['id'] ?? 0);
+            $stmt = $pdo->prepare("UPDATE websites SET deleted_at = NOW() WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL");
+            $stmt->execute([$id, $tenantId]);
+            if ($stmt->rowCount() === 0) {
+                http_response_code(404);
+                echo json_encode(["message" => "Website not found"]);
+                exit;
+            }
+            echo json_encode(["message" => "Website deleted"]);
+            exit;
+        }
+
+        // Any other action we don't know must never create a website.
+        if (isset($_GET['action']) && $_GET['action'] !== '') {
+            http_response_code(400);
+            echo json_encode(["message" => "Unknown action"]);
+            exit;
+        }
+
+        $domain = trim((string)($data['domain'] ?? ''));
+        $normalize = function ($d) {
+            $d = strtolower(trim((string)$d));
+            $d = preg_replace('#^[a-z]+://#', '', $d);
+            $d = preg_replace('#^www\.#', '', $d);
+            return rtrim(explode('/', $d)[0], '.');
+        };
+        $normDomain = $normalize($domain);
+        if ($normDomain === '' || !preg_match('/^[a-z0-9.-]+(:\d+)?$/', $normDomain)) {
+            http_response_code(400);
+            echo json_encode(["message" => "Please enter a valid website address, e.g. example.com"]);
+            exit;
+        }
+
+        // One widget per domain per account (stops double-clicks and repeats).
+        $existingStmt = $pdo->prepare("SELECT domain FROM websites WHERE tenant_id = ? AND deleted_at IS NULL");
+        $existingStmt->execute([$tenantId]);
+        foreach ($existingStmt->fetchAll(PDO::FETCH_COLUMN) as $existingDomain) {
+            if ($normalize($existingDomain) === $normDomain) {
+                http_response_code(409);
+                echo json_encode(["message" => "This website is already added."]);
+                exit;
+            }
+        }
+
         // --- Improved Plan Limit Check ---
         // 1. Get current website count
         $countStmt = $pdo->prepare("SELECT COUNT(*) FROM websites WHERE tenant_id = ? AND deleted_at IS NULL");
@@ -153,9 +198,14 @@ try {
     } 
     elseif ($method === 'DELETE') {
         $id = $_GET['id'] ?? 0;
-        $stmt = $pdo->prepare("UPDATE websites SET deleted_at = NOW() WHERE id = ? AND tenant_id = ?");
-        $stmt->execute([$id, $tenantId]);
-        echo json_encode(["message" => "Website moved to trash"]);
+        $stmt = $pdo->prepare("UPDATE websites SET deleted_at = NOW() WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL");
+        $stmt->execute([(int)$id, $tenantId]);
+        if ($stmt->rowCount() === 0) {
+            http_response_code(404);
+            echo json_encode(["message" => "Website not found"]);
+            exit;
+        }
+        echo json_encode(["message" => "Website deleted"]);
     }
 } catch (Exception $e) {
     http_response_code(500);

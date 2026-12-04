@@ -277,20 +277,26 @@ export default function Websites() {
        alert(`🚫 Your current plan (${user?.plan?.name}) is limited to ${maxSites} website.`);
        return;
     }
+    if (isAdding) return; // ignore double clicks while a save is running
     setIsAdding(true);
     try {
       await axios.post(API_URL, { domain: newDomain }, { headers: authH() });
-      setNewDomain(''); 
+      setNewDomain('');
       fetchWebsites();
-    } catch (err) { } finally { setIsAdding(false); }
+    } catch (err) {
+      alert(err?.response?.data?.message || "Could not add the website. Please try again.");
+    } finally { setIsAdding(false); }
   };
 
   const handleDeleteWebsite = async (id) => {
-    if (!window.confirm("Are you sure? This will delete the website and ALL associated chat history!")) return;
+    if (!window.confirm("Delete this website's chat widget? The widget will stop working on that site.")) return;
     try {
       await axios.post(`${API_URL}?action=delete`, { id }, { headers: authH() });
+      setWebsites((prev) => prev.filter((w) => w.id !== id));
       fetchWebsites();
-    } catch (err) { }
+    } catch (err) {
+      alert(err?.response?.data?.message || "Could not delete the website. Please try again.");
+    }
   };
 
   const copyToClipboard = (text, id) => {
