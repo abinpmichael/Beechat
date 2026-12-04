@@ -114,4 +114,12 @@
             updateIframeStyles();
         }
     });
+
+    // Public API: window.BeeChat.open() opens the chat from a button on the page.
+    window.BeeChat = window.BeeChat || {};
+    window.BeeChat.open = function() {
+        isOpen = true;
+        updateIframeStyles();
+        try { iframe.contentWindow.postMessage({ source: 'bee-chat-host', type: 'open' }, baseUrl); } catch (err) {}
+    };
 })();

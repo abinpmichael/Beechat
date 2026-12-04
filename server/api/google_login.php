@@ -73,6 +73,10 @@ try {
         
         $pdo->prepare("INSERT INTO tenants (name, slug, plan_id, status) VALUES (?, ?, 1, 'active')")->execute([$tenantName, $slug]);
         $tenantId = $pdo->lastInsertId();
+        require_once 'usage.php';
+        startAiTrialForTenant($pdo, $tenantId);
+        require_once 'install_reminder.php';
+        markInstallReminderEligible($pdo, $tenantId);
         
         // 2. Create User
         $pdo->prepare("INSERT INTO users (tenant_id, name, email, password, role) VALUES (?, ?, ?, ?, 'admin')")

@@ -621,6 +621,14 @@ const Hero = () => (
             <div className="absolute inset-0 bg-gradient-to-r from-amber-400 to-amber-600 opacity-0 group-hover:opacity-100 transition-opacity" />
           </a>
         </div>
+        <button
+          type="button"
+          onClick={() => { if (window.BeeChat && window.BeeChat.open) window.BeeChat.open(); }}
+          className="w-full sm:w-auto bg-white text-slate-900 border-2 border-amber-300 px-8 md:px-12 py-5 md:py-7 rounded-[2rem] md:rounded-[3rem] font-black text-lg md:text-2xl shadow-xl hover:border-amber-500 hover:bg-amber-50 transition-all flex items-center justify-center gap-3 tracking-tight"
+        >
+          <MessageSquare className="w-6 h-6 md:w-8 md:h-8 text-amber-500" />
+          <span>Try it now: ask our assistant about BeeChat</span>
+        </button>
       </motion.div>
 
       <div className="pt-16 grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
@@ -694,7 +702,7 @@ const TutorialSection = () => {
     },
     { 
       title: 'Neural Training', 
-      desc: 'Upload PDFs or URLs. Our bees learn your business logic instantly.',
+      desc: 'Upload PDFs, Word files or text. Our bees learn your business instantly.',
       icon: BrainCircuit,
       color: 'bg-rose-100 text-rose-600',
       tag: 'Step 02'

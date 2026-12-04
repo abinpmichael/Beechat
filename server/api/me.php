@@ -62,7 +62,11 @@ try {
             "ai_enabled" => $isSuper ? true : (bool)$user['ai_enabled'],
             "expires_at" => $user['expires_at'] ?? null
         ],
-        "status" => $user['tenant_status']
+        "status" => $user['tenant_status'],
+        "ai_trial" => $isSuper ? null : (function () use ($pdo, $user) {
+            try { require_once 'usage.php'; return getAiTrialStatus($pdo, (int)$user['tenant_id']); }
+            catch (Exception $e) { return null; }
+        })()
     ]);
 
 } catch (Exception $e) {

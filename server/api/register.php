@@ -52,6 +52,12 @@ try {
 
     $pdo->commit();
 
+    // Start the AI trial after the commit (adding the column the first time would end the transaction).
+    require_once 'usage.php';
+    startAiTrialForTenant($pdo, $tenantId);
+    require_once 'install_reminder.php';
+    markInstallReminderEligible($pdo, $tenantId);
+
     // 4. Queue Welcome Email
     try {
         require_once 'mail_service.php';

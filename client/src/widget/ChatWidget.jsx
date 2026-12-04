@@ -288,6 +288,17 @@ export default function ChatWidget({ apiKey }) {
 
   useEffect(() => { notifyParent('close'); }, [notifyParent]);
 
+  // The host page can open the chat with window.BeeChat.open() (see widget.js).
+  useEffect(() => {
+    const onHostMessage = (e) => {
+      if (e.source !== window.parent) return;
+      const d = e.data;
+      if (d && d.source === 'bee-chat-host' && d.type === 'open') openChat();
+    };
+    window.addEventListener('message', onHostMessage);
+    return () => window.removeEventListener('message', onHostMessage);
+  }, [openChat]);
+
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages, isTyping]);

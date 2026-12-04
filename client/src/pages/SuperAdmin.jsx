@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import FunnelCard from '../components/FunnelCard';
 import axios from 'axios';
 import { motion } from 'framer-motion';
 import { 
@@ -137,6 +138,10 @@ export default function SuperAdmin() {
     enable_ticketing: 1,
     enable_billing: 1,
     landing_page_active: 1,
+    ai_trial_enabled: 1,
+    ai_trial_days: 14,
+    ai_trial_replies: 50,
+    install_reminder_enabled: 0,
     support_email: '',
     support_phone: '',
     support_whatsapp: '',
@@ -214,7 +219,11 @@ export default function SuperAdmin() {
         enable_live_chat: parseInt(sRes.data?.enable_live_chat ?? 1),
         enable_ticketing: parseInt(sRes.data?.enable_ticketing ?? 1),
         enable_billing: parseInt(sRes.data?.enable_billing ?? 1),
-        landing_page_active: parseInt(sRes.data?.landing_page_active ?? 1)
+        landing_page_active: parseInt(sRes.data?.landing_page_active ?? 1),
+        ai_trial_enabled: parseInt(sRes.data?.ai_trial_enabled ?? 1),
+        ai_trial_days: parseInt(sRes.data?.ai_trial_days ?? 14),
+        ai_trial_replies: parseInt(sRes.data?.ai_trial_replies ?? 50),
+        install_reminder_enabled: parseInt(sRes.data?.install_reminder_enabled ?? 0)
       }));
       setAllKnowledge(Array.isArray(kRes.data) ? kRes.data : []);
       setRevenue({
@@ -973,6 +982,8 @@ export default function SuperAdmin() {
                 { key: 'enable_ticketing', label: 'Ticket System', desc: 'Enable offline support tickets' },
                 { key: 'enable_billing', label: 'Subscription Billing', desc: 'Enable Stripe checkout & plans' },
                 { key: 'landing_page_active', label: 'Marketing Home Page', desc: 'Show landing page instead of login' },
+                { key: 'ai_trial_enabled', label: 'AI Trial for New Free Accounts', desc: 'New sign-ups get AI replies for a limited time' },
+                { key: 'install_reminder_enabled', label: 'Install Reminder Email', desc: 'Email accounts with no chats 24h after sign-up' },
               ].map(feature => (
                 <div key={feature.key} className="flex items-center justify-between p-6 bg-slate-50 rounded-3xl border border-slate-100">
                   <div>
@@ -988,6 +999,35 @@ export default function SuperAdmin() {
                 </div>
               ))}
             </div>
+          </div>
+
+          <FunnelCard />
+
+          <div className="glass p-10 rounded-[3rem] border border-white shadow-xl space-y-6">
+            <h3 className="text-2xl font-black text-slate-900">AI Trial Limits (new Free accounts)</h3>
+            <p className="text-sm text-slate-500 font-medium leading-relaxed">
+              The trial ends after this many days or this many AI replies, whichever comes first. Each AI reply costs you an OpenAI call,
+              so the most one trial can cost is the reply limit. Turning the switch above off stops every running trial right away.
+              Accounts created before the trial existed are not affected.
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <label className="space-y-2 block">
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Trial length (days)</span>
+                <input type="number" min="0" className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl font-bold"
+                  value={platformSettings.ai_trial_days} onChange={(e) => setPlatformSettings({...platformSettings, ai_trial_days: e.target.value})} />
+              </label>
+              <label className="space-y-2 block">
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">AI replies included</span>
+                <input type="number" min="0" className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl font-bold"
+                  value={platformSettings.ai_trial_replies} onChange={(e) => setPlatformSettings({...platformSettings, ai_trial_replies: e.target.value})} />
+              </label>
+            </div>
+            <label className="space-y-2 block">
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Company postal address (needed for the install reminder email, CASL)</span>
+              <input className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl font-bold" placeholder="123 Main St, Toronto, ON M5V 1A1, Canada"
+                value={platformSettings.company_address || ''} onChange={(e) => setPlatformSettings({...platformSettings, company_address: e.target.value})} />
+            </label>
+            <p className="text-xs text-slate-400 font-medium">The install reminder (switch above, off by default) emails an account once, 24 hours after sign-up, if no chat has arrived yet. It needs the address above, includes an unsubscribe link, and only goes to accounts created after this feature launched.</p>
           </div>
 
           <div className="glass p-10 rounded-[3rem] border border-white shadow-xl space-y-8">

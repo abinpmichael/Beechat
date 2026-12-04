@@ -19,6 +19,7 @@ import TeamPage from './TeamPage';
 import TeamChat from './TeamChat';
 import SuperAdmin from './SuperAdmin';
 import Help from './Help';
+import GettingStarted from '../components/GettingStarted';
 import Tickets from './Tickets';
 import NotificationsHistory from './NotificationsHistory';
 import AppPrompt from '../components/AppPrompt';
@@ -642,6 +643,8 @@ function Overview({ statsUrl, liveVisitors = [] }) {
           <Radio className="w-5 h-5 md:w-6 md:h-6" /> Live Console
         </button>
       </div>
+
+      <GettingStarted stats={stats} />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 md:gap-8">
         {loading ? Array(4).fill(0).map((_,i) => <div key={i} className="glass p-8 rounded-[2.5rem] animate-pulse h-40 bg-white/50"/>) : cards.map((stat, i) => {

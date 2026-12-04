@@ -80,7 +80,11 @@ try {
         echo "[".date('Y-m-d H:i:s')."] Suspended tenant ID " . $tenant['id'] . " and queued expiry email.\n";
     }
 
-    // 4. Auto-resolve old 'lead' status tickets that are > 30 days old
+    // 4. One-time install reminder to new accounts with no chats after 24h (off unless enabled in SuperAdmin)
+    require_once __DIR__ . '/install_reminder.php';
+    $workerStats['install_reminders_queued'] = runInstallReminders($pdo);
+
+    // 5. Auto-resolve old 'lead' status tickets that are > 30 days old
     // $pdo->exec("UPDATE leads SET chat_status = 'ended' WHERE chat_status = 'lead' AND created_at < DATE_SUB(NOW(), INTERVAL 30 DAY)");
 
     echo "[".date('Y-m-d H:i:s')."] Worker Finished.\n";

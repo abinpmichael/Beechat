@@ -302,6 +302,7 @@ export default function Websites() {
   const copyToClipboard = (text, id) => {
     const embedCode = `<script src="${window.location.origin}/widget.js" data-api-key="${text}" async></script>`;
     navigator.clipboard.writeText(embedCode);
+    localStorage.setItem('bc_embed_copied', '1');
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
   };
