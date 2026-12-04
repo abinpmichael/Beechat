@@ -11,6 +11,7 @@ import SupportChat from '../components/SupportChat';
 import { useAuth } from '../contexts/AuthContext';
 import TestingDashboard from './TestingDashboard';
 import VideoAdSimulator from './VideoAdSimulator';
+import EmailLog from '../components/EmailLog';
 
 // --- ENHANCED TOP-VIEW BEE ---
 // --- ULTIMATE CUTE BEE (MEGA-KAWAII CHIBI EDITION) ---
@@ -159,6 +160,7 @@ export default function SuperAdmin() {
   const [expandedTenantId, setExpandedTenantId] = useState(null);
   const [emailTemplates, setEmailTemplates] = useState([]);
   const [inquiries, setInquiries] = useState([]);
+  const [failedEmails, setFailedEmails] = useState(0);
   const [selectedTemplate, setSelectedTemplate] = useState(null);
   const [templateEditData, setTemplateEditData] = useState({ subject: '', body: '' });
   const [supportConvs, setSupportConvs] = useState([]);
@@ -185,6 +187,9 @@ export default function SuperAdmin() {
   const fetchData = async () => {
     try {
       const headers = { Authorization: `Bearer ${localStorage.getItem('token')}` };
+      // Failed-email count for the "Email Log" tab badge (loaded on its own so other sections can't block it).
+      axios.get(`${API_BASE_URL}/super_email_log.php?status=failed&limit=1`, { headers })
+        .then(r => setFailedEmails(r.data?.counts?.failed || 0)).catch(() => {});
       const [tRes, pRes, sRes, kRes, rRes, eRes, bRes, iRes] = await Promise.all([
         axios.get(`${API_URL}?action=list_tenants`, { headers }),
         axios.get(`${API_URL}?action=get_plans`, { headers }),
@@ -479,6 +484,7 @@ export default function SuperAdmin() {
           { id: 'revenue', name: 'Financial Insights' },
           { id: 'settings', name: 'Gateway & Settings' },
           { id: 'emails', name: 'Email Center' },
+          { id: 'email-log', name: 'Email Log' },
           { id: 'testing', name: 'Automated Testing' },
           { id: 'support', name: 'Support Chats' },
           { id: 'video-ad', name: 'Video Ad Builder 🎬' },
@@ -486,10 +492,11 @@ export default function SuperAdmin() {
         ].map(tab => (
           <button 
             key={tab.id} onClick={() => setActiveTab(tab.id)}
-            className={`px-6 py-3 rounded-2xl font-black text-xs uppercase tracking-widest transition-all ${activeTab === tab.id ? 'bg-amber-500 text-white shadow-lg' : 'bg-white text-slate-400 hover:text-amber-600'} ${tab.id === 'support' ? 'flex items-center gap-2' : ''}`}
+            className={`px-6 py-3 rounded-2xl font-black text-xs uppercase tracking-widest transition-all ${activeTab === tab.id ? 'bg-amber-500 text-white shadow-lg' : 'bg-white text-slate-400 hover:text-amber-600'} ${tab.id === 'support' || tab.id === 'email-log' ? 'flex items-center gap-2' : ''}`}
           >
             {tab.name}
             {tab.id === 'support' && supportConvs.length > 0 && <span className="bg-rose-500 text-white text-[10px] px-2 py-0.5 rounded-full">{supportConvs.length}</span>}
+            {tab.id === 'email-log' && failedEmails > 0 && <span title={`${failedEmails} failed`} className="bg-rose-500 text-white text-[10px] px-2 py-0.5 rounded-full">{failedEmails}</span>}
           </button>
         ))}
       </div>
@@ -1126,6 +1133,10 @@ export default function SuperAdmin() {
             ))}
           </div>
         </div>
+      )}
+
+      {activeTab === 'email-log' && (
+        <EmailLog onCountsChange={c => setFailedEmails(c.failed || 0)} />
       )}
 
       {activeTab === 'testing' && (
